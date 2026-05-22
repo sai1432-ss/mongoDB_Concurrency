@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: wiki_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: wiki_db
+    healthcheck:
+      # Targets the admin database explicitly and uses 'hello' to verify availability safely
+      test: ["CMD", "mongosh", "--quiet", "admin", "--eval", "db.runCommand({ hello: 1 })"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s # Gives MongoDB 30 seconds to initialize storage without failing health checks
+
+  backend:
+    build: .
+    container_name: wiki_backend
+    ports:
+      - "5000:5000"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    environment:
+      - PORT=5000
+      - MONGO_URI=mongodb://mongodb:27017/wiki_db
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - /app/node_modules
+
+volumes:
+  mongo_data:
